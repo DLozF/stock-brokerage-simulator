@@ -16,7 +16,7 @@ OOP final project. Python + Streamlit. Users start with $100,000 of fake cash, t
 ## Setup (once)
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/DLozF/stock-brokerage-simulator
 cd stock-sim
 python -m venv .venv
 # Windows:      .venv\Scripts\activate

@@ -25,24 +25,31 @@ class Broker:
 
     def __init__(self):
         """TODO(Cyrus): self.__pending = []  (private list of Order objects)"""
-        raise NotImplementedError("TODO(Cyrus): Broker.__init__")
+        self.__pending = []
 
     @staticmethod
     def calculate_commission(quantity: int, price: float) -> float:
         """TODO(Cyrus): return round(max(Broker.MIN_COMMISSION, quantity * price * Broker.COMMISSION_RATE), 2)"""
-        raise NotImplementedError("TODO(Cyrus): Broker.calculate_commission")
-
+        return round(max(Broker.MIN_COMMISSION, quantity * price * Broker.COMMISSION_RATE), 2)
     def submit(self, order) -> None:
         """TODO(Cyrus): call Market.get_asset(order.ticker) (raises if the ticker is fake), then append to the pending list."""
-        raise NotImplementedError("TODO(Cyrus): Broker.submit")
+        Market.get_asset(order.ticker)
+        self.__pending.append(order)
+
 
     def cancel(self, order_id: int) -> bool:
         """TODO(Cyrus): find the pending order with that id, call order.cancel(), remove it, return True. Return False if not found."""
-        raise NotImplementedError("TODO(Cyrus): Broker.cancel")
+        for x in self.__pending:
+            if x.id == order_id:
+                x.cancel()
+                self.__pending.remove(x)
+                return True
+        return False
+
 
     def pending_orders(self) -> list:
         """TODO(Cyrus): return a COPY of the pending list."""
-        raise NotImplementedError("TODO(Cyrus): Broker.pending_orders")
+        return self.__pending.copy()
 
     def process_orders(self, account) -> list:
         """
@@ -59,4 +66,27 @@ class Broker:
                 order.cancel(), remove it from pending, skip to the next order
             order.mark_filled(), remove it from pending, add tx to the result list
         """
-        raise NotImplementedError("TODO(Cyrus): Broker.process_orders")
+        result = []
+        for order in self.pending_orders():
+            price = Market.get_price(order.ticker)
+            if not order.can_fill(price):
+                continue
+            fee = self.calculate_commission(order.quantity, price)
+            try: 
+                if order.order_type == "BUY":
+                    tx = account.buy(order.ticker, order.quantity, price, fee)
+                elif order.order_type == "SELL":
+                    tx = account.sell(order.ticker, order.quantity, price, fee)
+                else:
+                    continue
+            except ValueError:
+                order.cancel()
+                self.__pending.remove(order)
+                continue
+            order.mark_filled()
+            self.__pending.remove(order)
+            result.append(tx)
+        return result
+            
+
+

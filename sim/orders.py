@@ -32,34 +32,46 @@ class Order(ABC):
           - self._ticker = ticker UPPERCASE, self._quantity = int(quantity)
           - self._side = side, self._status = "PENDING"
         """
-        raise NotImplementedError("TODO(Cyrus): Order.__init__")
+        side = side.upper()
+        if side not in self.VALID_SIDES:
+            raise ValueError("Invalid Side")
+        if quantity <= 0:
+            raise ValueError("quantity is at or below 0")
+        self._order_id = Order._next_id
+        Order._next_id += 1
+        self._ticker = ticker.upper()
+        self._quantity = int(quantity)
+        self._side = side
+        self._status = "PENDING"
+
+
 
     @property
     def order_id(self) -> int:
-        raise NotImplementedError("TODO(Cyrus): return self._order_id")
+        return self._order_id
 
     @property
     def ticker(self) -> str:
-        raise NotImplementedError("TODO(Cyrus): return self._ticker")
+        return self._ticker
 
     @property
     def quantity(self) -> int:
-        raise NotImplementedError("TODO(Cyrus): return self._quantity")
+        return self._quantity
 
     @property
     def side(self) -> str:
-        raise NotImplementedError("TODO(Cyrus): return self._side")
+        return self._side
 
     @property
     def status(self) -> str:
         """"PENDING", "FILLED", or "CANCELLED"."""
-        raise NotImplementedError("TODO(Cyrus): return self._status")
+        return self._status
 
     def mark_filled(self) -> None:
-        raise NotImplementedError("TODO(Cyrus): set status to 'FILLED'")
+        self._status = "FILLED"
 
     def cancel(self) -> None:
-        raise NotImplementedError("TODO(Cyrus): set status to 'CANCELLED'")
+        self._status = "CANCELLED"
 
     @abstractmethod
     def order_type(self) -> str:
@@ -77,10 +89,10 @@ class MarketOrder(Order):
     """Fills immediately at whatever the price is."""
 
     def order_type(self) -> str:
-        raise NotImplementedError("TODO(Cyrus): return 'Market'")
+        return "Market"
 
     def can_fill(self, price: float) -> bool:
-        raise NotImplementedError("TODO(Cyrus): always True")
+        return True
 
 
 class LimitOrder(Order):
@@ -88,18 +100,24 @@ class LimitOrder(Order):
 
     def __init__(self, ticker: str, quantity: int, side: str, limit_price: float):
         """TODO(Cyrus): super().__init__(...), raise ValueError if limit_price <= 0, store self._limit_price."""
-        raise NotImplementedError("TODO(Cyrus): LimitOrder.__init__")
+        super().__init__(ticker, quantity, side)
+        if limit_price <= 0:
+            raise ValueError("limit_price is at or below 0")
+        self._limit_price = float(limit_price)
 
     @property
     def limit_price(self) -> float:
-        raise NotImplementedError("TODO(Cyrus): return self._limit_price")
+        return self._limit_price
 
     def order_type(self) -> str:
-        raise NotImplementedError("TODO(Cyrus): return 'Limit'")
+        return "Limit"
 
     def can_fill(self, price: float) -> bool:
         """BUY: price <= limit.  SELL: price >= limit."""
-        raise NotImplementedError("TODO(Cyrus): LimitOrder.can_fill")
+        if self.side == "BUY":
+            return price <= self._limit_price
+        else:
+            return price >= self._limit_price
 
 
 class StopLossOrder(Order):
@@ -107,15 +125,19 @@ class StopLossOrder(Order):
 
     def __init__(self, ticker: str, quantity: int, stop_price: float):
         """TODO(Cyrus): super().__init__(ticker, quantity, "SELL"), raise ValueError if stop_price <= 0, store self._stop_price."""
-        raise NotImplementedError("TODO(Cyrus): StopLossOrder.__init__")
+        super().__init__(ticker, quantity, "SELL")
+        if stop_price <= 0:
+            raise ValueError("stop_price is at or below 0")
+        self._stop_price = float(stop_price)
 
     @property
     def stop_price(self) -> float:
-        raise NotImplementedError("TODO(Cyrus): return self._stop_price")
+        return self._stop_price
 
     def order_type(self) -> str:
-        raise NotImplementedError("TODO(Cyrus): return 'Stop-Loss'")
+        return "Stop-Loss"
 
     def can_fill(self, price: float) -> bool:
         """price <= stop."""
-        raise NotImplementedError("TODO(Cyrus): StopLossOrder.can_fill")
+        return price <= self.stop_price
+            

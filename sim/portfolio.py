@@ -31,48 +31,70 @@ class Transaction:
           - store ticker (UPPERCASE), side, quantity, price, fee as self._<name>
           - self._timestamp = datetime.now()
         """
-        raise NotImplementedError("TODO(Jacob): Transaction.__init__")
+        self._transaction_id = Transaction._next_id
+        Transaction._next_id += 1
+        self._ticker = ticker.upper()
+        self._side = side.upper()
+        self._quantity = int(quantity)
+        self._price = float(price)
+        self._fee = float (fee)
+        self._timestamp = datetime.now()
 
     # TODO(Jacob): read-only properties for each field
     @property
     def transaction_id(self) -> int:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._transaction_id
 
     @property
     def ticker(self) -> str:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._ticker
 
     @property
     def side(self) -> str:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._side
 
     @property
     def quantity(self) -> int:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._quantity
 
     @property
     def price(self) -> float:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._price
 
     @property
     def fee(self) -> float:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._fee
 
     @property
     def timestamp(self) -> datetime:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._timestamp
 
     @property
     def total(self) -> float:
         """BUY: quantity * price + fee.  SELL: quantity * price - fee.  Round to 2."""
-        raise NotImplementedError("TODO(Jacob): Transaction.total")
+        gross = self.quantity * self.price
+        if self.side == "BUY":
+            return round(gross + self.fee, 2)
+        if self.side == "SELL":
+            return round(gross - self.fee, 2)
+        
 
     def to_dict(self) -> dict:
         """
         For Jose's history table. TODO(Jacob): return
         {"ID", "Time" (HH:MM:SS), "Side", "Ticker", "Qty", "Price", "Fee", "Total"}
         """
-        raise NotImplementedError("TODO(Jacob): Transaction.to_dict")
+        return{
+            "ID": self.transaction_id,
+            "Time": self.timestamp.strftime("%H:%M:%S"),
+            "Side": self.side,
+            "Ticker": self.ticker,
+            "Qty": self.quantity,
+            "Price": round(self.price, 2),
+            "Fee": round(self.fee, 2),
+            "Total": self.total
+        }
+        
 
 
 class Position:
@@ -80,42 +102,67 @@ class Position:
 
     def __init__(self, ticker: str):
         """TODO(Jacob): self._ticker = UPPERCASE, self.__shares = 0, self.__avg_cost = 0.0"""
-        raise NotImplementedError("TODO(Jacob): Position.__init__")
+        self._ticker = ticker.upper()
+        self.__shares = 0
+        self.__avg_cost = 0.0
+       
 
     @property
     def ticker(self) -> str:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._ticker
 
     @property
     def shares(self) -> int:
-        raise NotImplementedError("TODO(Jacob)")
+        return self.__shares
 
     @property
     def avg_cost(self) -> float:
-        raise NotImplementedError("TODO(Jacob)")
+        return round(self.__avg_cost, 2)
 
     def add(self, quantity: int, price: float) -> None:
         """
         TODO(Jacob): new average = (old shares * old avg + quantity * price) / (old shares + quantity)
         Example: 10 @ $100, then 10 @ $110  ->  20 shares, avg $105
         """
-        raise NotImplementedError("TODO(Jacob): Position.add")
+        if quantity <= 0 or price <= 0:
+            raise ValueError("Quantity and price must be positive.")
+        total_cost = self.__shares * self.__avg_cost + quantity * price
+        self.__shares += quantity
+        self.__avg_cost = total_cost / self.__shares
+        
 
     def remove(self, quantity: int) -> None:
         """TODO(Jacob): ValueError if quantity > shares. Subtract. If shares hit 0, reset avg to 0."""
-        raise NotImplementedError("TODO(Jacob): Position.remove")
+        if quantity <= 0:
+            raise ValueError("Quantity must be positive.")
+        if quantity > self.__shares:
+            raise ValueError(f"Not enough shares of {self.ticker} to sell.")
+        self.__shares -= quantity
+        if self.__shares == 0:
+            self.__avg_cost = 0.0
+        
 
     def market_value(self, price: float) -> float:
         """TODO(Jacob): shares * price, rounded to 2."""
-        raise NotImplementedError("TODO(Jacob): Position.market_value")
+        return round(self.__shares * price, 2)  
+        
 
     def unrealized_pnl(self, price: float) -> float:
         """TODO(Jacob): (price - avg_cost) * shares, rounded to 2."""
-        raise NotImplementedError("TODO(Jacob): Position.unrealized_pnl")
+        return round((price - self.__avg_cost) * self.__shares, 2)
+        
 
     def to_dict(self, price: float) -> dict:
         """For Jose's portfolio table. TODO(Jacob): {"Ticker", "Shares", "Avg Cost", "Price", "Value", "P&L"}"""
-        raise NotImplementedError("TODO(Jacob): Position.to_dict")
+        return {
+            "Ticker": self._ticker,
+            "Shares": self.__shares,
+            "Avg Cost": self.avg_cost,
+            "Price": round(price, 2),
+            "Value": self.market_value(price),
+            "P&L": self.unrealized_pnl(price)
+        }
+    
 
 
 class Portfolio:
@@ -123,24 +170,44 @@ class Portfolio:
 
     def __init__(self):
         """TODO(Jacob): self.__positions = {}   (ticker -> Position)"""
-        raise NotImplementedError("TODO(Jacob): Portfolio.__init__")
+        self.__positions: dict[str, Position] = {}
+        
 
     def add(self, ticker: str, quantity: int, price: float) -> None:
         """TODO(Jacob): create the Position if it doesn't exist, then position.add(quantity, price)."""
-        raise NotImplementedError("TODO(Jacob): Portfolio.add")
+        key = ticker.upper()
+        if key not in self.__positions:
+            self.__positions[key] = Position(key)
+        self.__positions[key].add(quantity, price)
+        
 
     def remove(self, ticker: str, quantity: int) -> None:
         """TODO(Jacob): ValueError if you don't own it. position.remove(quantity). Delete it if shares hit 0."""
-        raise NotImplementedError("TODO(Jacob): Portfolio.remove")
+        key = ticker.upper()
+        if key not in self.__positions:
+            raise ValueError(f"You don't own any shares of {key}.")
+        position = self.__positions[key]
+        position.remove(quantity)
+        if position.shares == 0:
+            del self.__positions[key]
+       
 
     def get_position(self, ticker: str):
         """TODO(Jacob): return the Position, or None if you don't own it."""
-        raise NotImplementedError("TODO(Jacob): Portfolio.get_position")
+        return self.__positions.get(ticker.upper())
+     
 
     def positions(self) -> list:
         """TODO(Jacob): return a list of every Position."""
-        raise NotImplementedError("TODO(Jacob): Portfolio.positions")
+        return list(self.__positions.values())
+      
 
     def market_value(self) -> float:
         """TODO(Jacob): sum of position.market_value(Market.get_price(position.ticker)), rounded to 2."""
-        raise NotImplementedError("TODO(Jacob): Portfolio.market_value")
+        total = sum(
+            pos.market_value(Market.get_price(pos.ticker)) 
+            for pos in self.__positions.values()
+        )
+        return round(total, 2)
+    
+        

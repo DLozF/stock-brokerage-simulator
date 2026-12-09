@@ -32,36 +32,50 @@ class Account(ABC):
           - self._portfolio = Portfolio()
           - self._history = []                        <- list of Transactions
         """
-        raise NotImplementedError("TODO(Jacob): Account.__init__")
+        if starting_cash < 0:
+            raise ValueError("Starting cash cannot be negative.")
+
+        self._account_id = Account._next_id
+        Account._next_id += 1
+        self._owner = owner
+        self.__cash = float(starting_cash)
+        self._portfolio = Portfolio()
+        self._history: list[Transaction] = []
 
     @property
     def account_id(self) -> int:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._account_id
 
     @property
     def owner(self) -> str:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._owner
 
     @property
     def cash(self) -> float:
         """Read-only. NO setter, so `account.cash = 1000000` raises AttributeError."""
-        raise NotImplementedError("TODO(Jacob): return round(self.__cash, 2)")
+        return round(self.__cash, 2)
 
     @property
     def portfolio(self) -> Portfolio:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._portfolio
 
     def history(self) -> list:
         """TODO(Jacob): return a COPY of self._history."""
-        raise NotImplementedError("TODO(Jacob): Account.history")
+        return list(self._history)  
 
     def deposit(self, amount: float) -> None:
         """TODO(Jacob): ValueError if amount <= 0. Add to self.__cash."""
-        raise NotImplementedError("TODO(Jacob): Account.deposit")
+        if amount <= 0:
+            raise ValueError("Deposit amount must be positive.")
+        self.__cash += amount
 
     def withdraw(self, amount: float) -> None:
         """TODO(Jacob): ValueError if amount <= 0 or amount > cash. Subtract from self.__cash."""
-        raise NotImplementedError("TODO(Jacob): Account.withdraw")
+        if amount <= 0:
+            raise ValueError("Withdrawal amount must be positive.")
+        if amount > self.__cash:
+            raise ValueError("Insufficient funds.")
+        self.__cash -= amount
 
     @abstractmethod
     def account_type(self) -> str:
@@ -81,7 +95,14 @@ class Account(ABC):
           self._portfolio.add(ticker, quantity, price)
           create Transaction(ticker, "BUY", quantity, price, fee), add to history, return it
         """
-        raise NotImplementedError("TODO(Jacob): Account.buy")
+        cost = round(quantity * price + fee, 2)
+        if cost > self.buying_power():
+            raise ValueError("Not enough buying power.")
+        self.withdraw(cost)
+        self._portfolio.add(ticker, quantity, price)
+        tx = Transaction(ticker, "BUY", quantity, price, fee)
+        self._history.append(tx)
+        return tx
 
     def sell(self, ticker: str, quantity: int, price: float, fee: float) -> Transaction:
         """
@@ -91,19 +112,25 @@ class Account(ABC):
           proceeds = quantity * price - fee; deposit it if it's > 0
           create Transaction(ticker, "SELL", quantity, price, fee), add to history, return it
         """
-        raise NotImplementedError("TODO(Jacob): Account.sell")
+        self._portfolio.remove(ticker, quantity)
+        proceeds = round(quantity * price - fee, 2)
+        if proceeds > 0:
+            self.deposit(proceeds)
+        tx = Transaction(ticker, "SELL", quantity, price, fee)
+        self._history.append(tx)
+        return tx
 
     def total_value(self) -> float:
         """TODO(Jacob): cash + portfolio.market_value(), rounded to 2."""
-        raise NotImplementedError("TODO(Jacob): Account.total_value")
+        return round(self.cash + self._portfolio.market_value(), 2)
 
 
 class CashAccount(Account):
     def account_type(self) -> str:
-        raise NotImplementedError("TODO(Jacob): return 'Cash'")
+        return "Cash"
 
     def buying_power(self) -> float:
-        raise NotImplementedError("TODO(Jacob): return self.cash")
+        return self.cash
 
 
 class Trader:
@@ -111,12 +138,13 @@ class Trader:
 
     def __init__(self, name: str, starting_cash: float = 100_000):
         """TODO(Jacob): self._name = name, self._account = CashAccount(name, starting_cash)"""
-        raise NotImplementedError("TODO(Jacob): Trader.__init__")
+        self._name = name
+        self._account = CashAccount(name, starting_cash)
 
     @property
     def name(self) -> str:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._name
 
     @property
     def account(self) -> CashAccount:
-        raise NotImplementedError("TODO(Jacob)")
+        return self._account

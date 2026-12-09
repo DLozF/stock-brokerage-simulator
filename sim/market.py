@@ -19,6 +19,7 @@ DO NOT rename any class, method, or parameter. Other people code against them.
 """
 from __future__ import annotations
 
+import math
 import random
 from abc import ABC, abstractmethod
 
@@ -27,31 +28,34 @@ class Asset(ABC):
     """Abstract base class for anything that can be traded."""
 
     def __init__(self, ticker: str, name: str, price: float):
-        """
-        TODO(Diego):
-          - raise ValueError if price <= 0
-          - self._ticker = ticker in UPPERCASE
-          - self._name = name
-          - self._price = price rounded to 2 decimals
-        """
-        raise NotImplementedError("TODO(Diego): Asset.__init__")
+        """Store the ticker (uppercase), name, and starting price (rounded to 2)."""
+        # A price has to be positive
+        if price <= 0:
+            raise ValueError("Price must be greater than 0.")
+
+        self._ticker = ticker.upper()
+        self._name = name
+        self._price = round(float(price), 2)
 
     # Read-only properties (no setters). Outsiders can read price, not change it.
     @property
     def ticker(self) -> str:
-        raise NotImplementedError("TODO(Diego): return self._ticker")
+        return self._ticker
 
     @property
     def name(self) -> str:
-        raise NotImplementedError("TODO(Diego): return self._name")
+        return self._name
 
     @property
     def price(self) -> float:
-        raise NotImplementedError("TODO(Diego): return self._price")
+        return self._price
 
     def _set_price(self, new_price: float) -> None:
         """Protected: only Market should call this. Raise ValueError if new_price <= 0, round to 2 decimals."""
-        raise NotImplementedError("TODO(Diego): Asset._set_price")
+        if new_price <= 0:
+            raise ValueError("Price must be greater than 0.")
+
+        self._price = round(float(new_price), 2)
 
     @abstractmethod
     def asset_type(self) -> str:
@@ -71,40 +75,46 @@ class Asset(ABC):
 
 class Stock(Asset):
     def __init__(self, ticker: str, name: str, price: float, sector: str):
-        """TODO(Diego): call super().__init__(...), then store self._sector."""
-        raise NotImplementedError("TODO(Diego): Stock.__init__")
+        """A single company's shares. Adds a sector on top of Asset."""
+        # Let Asset handle ticker, name, and price
+        super().__init__(ticker, name, price)
+        self._sector = sector
 
     @property
     def sector(self) -> str:
-        raise NotImplementedError("TODO(Diego): return self._sector")
+        return self._sector
 
     def asset_type(self) -> str:
-        raise NotImplementedError("TODO(Diego): return 'Stock'")
+        return "Stock"
 
     def get_risk_level(self) -> str:
-        raise NotImplementedError("TODO(Diego): return 'High'")
+        return "High"
 
     def volatility(self) -> float:
-        raise NotImplementedError("TODO(Diego): return 0.02")
+        # One company can swing a lot: about 2% per tick
+        return 0.02
 
 
 class ETF(Asset):
     def __init__(self, ticker: str, name: str, price: float, expense_ratio: float):
-        """TODO(Diego): call super().__init__(...), then store self._expense_ratio."""
-        raise NotImplementedError("TODO(Diego): ETF.__init__")
+        """A fund that holds many stocks. Adds an expense ratio on top of Asset."""
+        # Let Asset handle ticker, name, and price
+        super().__init__(ticker, name, price)
+        self._expense_ratio = expense_ratio
 
     @property
     def expense_ratio(self) -> float:
-        raise NotImplementedError("TODO(Diego): return self._expense_ratio")
+        return self._expense_ratio
 
     def asset_type(self) -> str:
-        raise NotImplementedError("TODO(Diego): return 'ETF'")
+        return "ETF"
 
     def get_risk_level(self) -> str:
-        raise NotImplementedError("TODO(Diego): return 'Medium'")
+        return "Medium"
 
     def volatility(self) -> float:
-        raise NotImplementedError("TODO(Diego): return 0.01")
+        # A basket of stocks is more stable: about 1% per tick
+        return 0.01
 
 
 class Market:
@@ -131,75 +141,107 @@ class Market:
 
     @classmethod
     def reset(cls) -> None:
-        """TODO(Diego): set _assets and _history to new empty dicts, _tick_count to 0."""
-        raise NotImplementedError("TODO(Diego): Market.reset")
+        """Empty the market and set the clock back to 0."""
+        # New dicts, so nothing is left over from an old game
+        cls._assets = {}
+        cls._history = {}
+        cls._tick_count = 0
 
     @classmethod
     def load_default_assets(cls, use_yfinance: bool = True) -> None:
-        """
-        TODO(Diego):
-          - call cls.reset()
-          - for each row in DEFAULT_UNIVERSE:
-              price = cls.fetch_starting_price(ticker) if use_yfinance, else None
-              if price is None, use the fallback price
-              build a Stock or ETF (based on kind) and cls.add_asset(it)
-        """
-        raise NotImplementedError("TODO(Diego): Market.load_default_assets")
+        """Start a fresh market with every asset in DEFAULT_UNIVERSE."""
+        cls.reset()
+
+        for ticker, name, kind, extra, fallback_price in cls.DEFAULT_UNIVERSE:
+            # Try a real starting price first
+            price = None
+            if use_yfinance:
+                price = cls.fetch_starting_price(ticker)
+
+            # No real price (offline, error, or turned off): use the fallback
+            if price is None:
+                price = fallback_price
+
+            # extra is the sector for a Stock, the expense ratio for an ETF
+            if kind == "Stock":
+                asset = Stock(ticker, name, price, extra)
+            else:
+                asset = ETF(ticker, name, price, extra)
+
+            cls.add_asset(asset)
 
     @staticmethod
     def fetch_starting_price(ticker: str) -> float | None:
         """
-        TODO(Diego): get the latest closing price with yfinance.
-          - wrap EVERYTHING in try/except and return None on any error
-          - yf.Ticker(ticker).history(period="5d"), take the last "Close"
-          - return None if the result is empty
+        Get the latest closing price with yfinance, or None on any error.
         This is the ONLY place we use yfinance (starting prices only).
         """
-        raise NotImplementedError("TODO(Diego): Market.fetch_starting_price")
+        try:
+            # Import here so the app still runs if yfinance isn't installed
+            import yfinance as yf
+
+            data = yf.Ticker(ticker).history(period="5d")
+            if data.empty:
+                return None
+
+            # Last closing price in the 5 days
+            price = float(data["Close"].iloc[-1])
+
+            # Skip bad data (missing or not positive)
+            if math.isnan(price) or price <= 0:
+                return None
+
+            return round(price, 2)
+        except Exception:
+            # No Wi-Fi, bad ticker, yfinance change, anything: fall back
+            return None
 
     @classmethod
     def add_asset(cls, asset: Asset) -> None:
-        """TODO(Diego): store the asset by ticker and start its history as [asset.price]."""
-        raise NotImplementedError("TODO(Diego): Market.add_asset")
+        """Store the asset by ticker and start its history at its current price."""
+        cls._assets[asset.ticker] = asset
+        cls._history[asset.ticker] = [asset.price]
 
     @classmethod
     def get_asset(cls, ticker: str) -> Asset:
-        """TODO(Diego): case-insensitive lookup. Raise ValueError("Unknown ticker: ...") if missing."""
-        raise NotImplementedError("TODO(Diego): Market.get_asset")
+        """Case-insensitive lookup. Raises ValueError for a ticker we don't have."""
+        key = ticker.upper()
+        if key not in cls._assets:
+            raise ValueError(f"Unknown ticker: {ticker}")
+
+        return cls._assets[key]
 
     @classmethod
     def get_price(cls, ticker: str) -> float:
-        """TODO(Diego): return cls.get_asset(ticker).price"""
-        raise NotImplementedError("TODO(Diego): Market.get_price")
+        return cls.get_asset(ticker).price
 
     @classmethod
     def all_assets(cls) -> list:
-        """TODO(Diego): return a list of every Asset."""
-        raise NotImplementedError("TODO(Diego): Market.all_assets")
+        return list(cls._assets.values())
 
     @classmethod
     def get_history(cls, ticker: str) -> list:
-        """TODO(Diego): return a COPY of the price list for that ticker (ValueError if unknown)."""
-        raise NotImplementedError("TODO(Diego): Market.get_history")
+        """Return a COPY of the price list, so nobody can change the real one."""
+        # get_asset raises ValueError if the ticker is unknown
+        asset = cls.get_asset(ticker)
+        return list(cls._history[asset.ticker])
 
     @classmethod
     def tick_count(cls) -> int:
-        """TODO(Diego): return cls._tick_count"""
-        raise NotImplementedError("TODO(Diego): Market.tick_count")
+        return cls._tick_count
 
     @staticmethod
     def random_walk(price: float, volatility: float) -> float:
-        """TODO(Diego): return max(0.01, price * (1 + random.gauss(0, volatility)))"""
-        raise NotImplementedError("TODO(Diego): Market.random_walk")
+        """Move the price by a random % (bell curve), never below $0.01."""
+        return max(0.01, price * (1 + random.gauss(0, volatility)))
 
     @classmethod
     def simulate_tick(cls) -> None:
-        """
-        TODO(Diego): move every price one step.
-          for each asset:
-              new = cls.random_walk(asset.price, asset.volatility())   <- polymorphism
-              asset._set_price(new)
-              append asset.price to its history
-          add 1 to cls._tick_count
-        """
-        raise NotImplementedError("TODO(Diego): Market.simulate_tick")
+        """Move every price one step and add 1 to the clock."""
+        for asset in cls._assets.values():
+            # Polymorphism: Stock and ETF each give their own volatility()
+            new_price = cls.random_walk(asset.price, asset.volatility())
+            asset._set_price(new_price)
+            cls._history[asset.ticker].append(asset.price)
+
+        cls._tick_count += 1

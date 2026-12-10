@@ -140,4 +140,3 @@ class StopLossOrder(Order):
     def can_fill(self, price: float) -> bool:
         """price <= stop."""
         return price <= self.stop_price
-            

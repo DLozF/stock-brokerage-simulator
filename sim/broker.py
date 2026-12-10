@@ -40,7 +40,7 @@ class Broker:
     def cancel(self, order_id: int) -> bool:
         """TODO(Cyrus): find the pending order with that id, call order.cancel(), remove it, return True. Return False if not found."""
         for x in self.__pending:
-            if x.id == order_id:
+            if x.order_id == order_id:
                 x.cancel()
                 self.__pending.remove(x)
                 return True
@@ -73,9 +73,9 @@ class Broker:
                 continue
             fee = self.calculate_commission(order.quantity, price)
             try: 
-                if order.order_type == "BUY":
+                if order.side == "BUY":
                     tx = account.buy(order.ticker, order.quantity, price, fee)
-                elif order.order_type == "SELL":
+                elif order.side == "SELL":
                     tx = account.sell(order.ticker, order.quantity, price, fee)
                 else:
                     continue
